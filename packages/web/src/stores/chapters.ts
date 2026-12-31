@@ -7,24 +7,24 @@ interface Chapters {
 
 export const useChaptersStore = defineStore('chapters', () => {
   const chapters = ref<Chapters[]>([]);
-  let key = '';
+  let current: { filePath: string; ruleId?: string } | undefined;
 
   /**
    * 获取 Chapters
    * @param filePath
    */
   async function getChapters(filePath: string, ruleId?: string) {
-    const _key = `${filePath}${ruleId}`;
-    if (key === _key) return;
-    key = _key;
+    if (current && current.filePath === filePath && current.ruleId === ruleId) return;
+    const request = { filePath, ruleId };
+    current = request;
     chapters.value = [];
     const res = await getChapter(filePath, ruleId).catch(() => {});
-    if (key !== _key) return;
+    if (current !== request) return;
     if (res?.code === 0) {
       const rows = res?.data || [];
       chapters.value = rows;
     } else {
-      key = '';
+      current = undefined;
     }
   }
 
