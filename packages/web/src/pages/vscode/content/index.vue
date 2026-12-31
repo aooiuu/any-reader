@@ -19,6 +19,7 @@
         <img v-for="(row, idx) in content" :key="idx" class="center-row" :data-idx="idx" :src="row" />
       </template>
       <template v-else>
+        <h2 v-if="localChapterTitle" class="chapter-title">{{ localChapterTitle }}</h2>
         <div v-for="(row, idx) in content" :key="idx" class="center-row" :data-idx="idx" v-html="row"></div>
       </template>
 
@@ -146,6 +147,13 @@ const annotationMenu = reactive({
 });
 
 const annotationEnabled = computed(() => isEpubAnnotationEnabled(queryString(route.query.filePath), queryString(route.query.ruleId)));
+
+const localChapterTitle = computed(() => {
+  if (loading.value || !content.value.length) return '';
+  const { filePath, ruleId, chapterPath } = route.query;
+  if (queryString(ruleId) || !queryString(chapterPath) || !/\.txt$/i.test(queryString(filePath))) return '';
+  return getCurrentChapter()?.name || '';
+});
 
 function logAnnotation(level: 'Trace' | 'Debug' | 'Info' | 'Warn' | 'Error', message: string, data?: any) {
   vscodeLog({
@@ -448,6 +456,13 @@ watch([content, () => route.query.filePath, () => route.query.chapterPath], () =
 </script>
 
 <style scoped>
+.chapter-title {
+  margin: 0 0 1em;
+  font-size: 1.2em;
+  text-align: center;
+  text-indent: 0;
+}
+
 :deep(p) {
   margin: 0;
   padding: 0;
