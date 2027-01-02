@@ -183,6 +183,7 @@ export class RuleManager implements IParser {
     const url = this.rule.contentUrl || lastResult;
 
     const result: string[] = [];
+    const visitedUrls = new Set<string>();
     let page = 1;
     let contentUrlRule = '';
     let next = '';
@@ -208,8 +209,21 @@ export class RuleManager implements IParser {
         let body = '';
 
         if (contentUrlRule !== 'null') {
-          const res = await this.request(parseRequest(await this.analyzerManager.parseJsUrl(contentUrlRule), '', lastResult, this.rule));
+          const requestParams = parseRequest(await this.analyzerManager.parseJsUrl(contentUrlRule), '', lastResult, this.rule);
+          if (requestParams.url && visitedUrls.has(requestParams.url)) {
+            break;
+          }
+          if (requestParams.url) {
+            visitedUrls.add(requestParams.url);
+          }
+          const res = await this.request(requestParams);
           contentUrl = res.params.url;
+          if (contentUrl && contentUrl !== requestParams.url) {
+            if (visitedUrls.has(contentUrl)) {
+              break;
+            }
+            visitedUrls.add(contentUrl);
+          }
           body = res.body;
         }
 
