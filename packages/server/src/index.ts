@@ -22,7 +22,10 @@ function loadSessionKey(): string {
   const envKey = process.env.SESSION_SECRET?.trim();
   if (envKey) return envKey;
   if (fs.existsSync(SESSION_KEY_PATH)) {
-    fs.chmodSync(SESSION_KEY_PATH, 0o600);
+    const mode = fs.statSync(SESSION_KEY_PATH).mode & 0o777;
+    if ((mode & 0o077) !== 0) {
+      fs.chmodSync(SESSION_KEY_PATH, 0o600);
+    }
     const existing = fs.readFileSync(SESSION_KEY_PATH, 'utf8').trim();
     if (existing) return existing;
   }
