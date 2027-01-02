@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path, { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as os from 'node:os';
@@ -14,6 +16,28 @@ const __dirname = path.resolve(path.dirname(__filename), '..');
 
 const ROOT_PATH = path.join(os.homedir(), '.any-reader');
 const CONFIG_PATH = path.join(ROOT_PATH, 'config.desktop.json');
+const SESSION_KEY_PATH = path.join(ROOT_PATH, 'session.key');
+
+function loadSessionKey(): string {
+  const envKey = process.env.SESSION_SECRET?.trim();
+  if (envKey) return envKey;
+  if (fs.existsSync(SESSION_KEY_PATH)) {
+    const mode = fs.statSync(SESSION_KEY_PATH).mode & 0o777;
+    const isPrivate = (mode & 0o077) === 0;
+    const isOwnerReadable = (mode & 0o400) !== 0;
+    if (!isPrivate || !isOwnerReadable) {
+      fs.chmodSync(SESSION_KEY_PATH, 0o600);
+    }
+    const existing = fs.readFileSync(SESSION_KEY_PATH, 'utf8').trim();
+    if (existing) return existing;
+    fs.chmodSync(SESSION_KEY_PATH, 0o600);
+  }
+  fs.mkdirSync(ROOT_PATH, { recursive: true });
+  const generated = crypto.randomBytes(32).toString('hex');
+  fs.writeFileSync(SESSION_KEY_PATH, generated, { mode: 0o600 });
+  fs.chmodSync(SESSION_KEY_PATH, 0o600);
+  return generated;
+}
 
 const app = new Koa();
 
@@ -22,7 +46,7 @@ export async function start(port = 8898, root = resolve(__dirname, 'public')) {
     configPath: CONFIG_PATH
   });
   const router = createRoute(api);
-  app.keys = ['any-reader'];
+  app.keys = [loadSessionKey()];
   const SESSION_CONFIG = {
     key: 'any-reader',
     maxAge: 24 * 60 * 60 * 1000 * 7,
