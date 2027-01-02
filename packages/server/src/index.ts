@@ -22,12 +22,14 @@ function loadSessionKey(): string {
   const envKey = process.env.SESSION_SECRET?.trim();
   if (envKey) return envKey;
   if (fs.existsSync(SESSION_KEY_PATH)) {
+    fs.chmodSync(SESSION_KEY_PATH, 0o600);
     const existing = fs.readFileSync(SESSION_KEY_PATH, 'utf8').trim();
     if (existing) return existing;
   }
   fs.mkdirSync(ROOT_PATH, { recursive: true });
   const generated = crypto.randomBytes(32).toString('hex');
   fs.writeFileSync(SESSION_KEY_PATH, generated, { mode: 0o600 });
+  fs.chmodSync(SESSION_KEY_PATH, 0o600);
   return generated;
 }
 
