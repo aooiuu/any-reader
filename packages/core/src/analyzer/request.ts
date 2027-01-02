@@ -79,8 +79,10 @@ export function parseRequest(url: string | object, keyword = '', result = '', ru
 }
 
 export async function fetch(params: any) {
+  let finalUrl = params.url;
   const body = await http(params)
     .then((e) => {
+      finalUrl = e.request?.res?.responseUrl || e.request?.responseURL || params.url;
       const ct = contentType.parse(e.headers['content-type'] || '');
       let encoding = ct.parameters.charset;
       if (!encoding) encoding = chardet.detect(e.data) as string;
@@ -96,7 +98,8 @@ export async function fetch(params: any) {
 
   return {
     params,
-    body
+    body,
+    finalUrl
   };
 }
 
