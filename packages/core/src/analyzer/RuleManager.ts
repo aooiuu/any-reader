@@ -182,8 +182,9 @@ export class RuleManager implements IParser {
     const hasNextUrlRule = !!this.rule.contentNextUrl;
     const url = this.rule.contentUrl || lastResult;
 
+    const MAX_CONTENT_PAGES = 100;
     const result: string[] = [];
-    const visitedUrls = new Set<string>();
+    const visitedRequests = new Set<string>();
     let page = 1;
     let contentUrlRule = '';
     let next = '';
@@ -209,21 +210,27 @@ export class RuleManager implements IParser {
         let body = '';
 
         if (contentUrlRule !== 'null') {
-          const requestParams = parseRequest(await this.analyzerManager.parseJsUrl(contentUrlRule), '', lastResult, this.rule);
-          if (requestParams.url && visitedUrls.has(requestParams.url)) {
+          this.JSEngine.setEnvironment({
+            page,
+            lastResult
+          });
+          const requestParams = parseRequest(await this.analyzerManager.parseJsUrl(contentUrlRule), '', lastResult, this.rule, page);
+          const requestKey = requestParams.url
+            ? JSON.stringify([
+                String(requestParams.method || 'get').toLowerCase(),
+                requestParams.url,
+                requestParams.params ?? null,
+                requestParams.data ?? null
+              ])
+            : '';
+          if (requestKey && visitedRequests.has(requestKey)) {
             break;
           }
-          if (requestParams.url) {
-            visitedUrls.add(requestParams.url);
+          if (requestKey) {
+            visitedRequests.add(requestKey);
           }
           const res = await this.request(requestParams);
           contentUrl = res.params.url;
-          if (contentUrl && contentUrl !== requestParams.url) {
-            if (visitedUrls.has(contentUrl)) {
-              break;
-            }
-            visitedUrls.add(contentUrl);
-          }
           body = res.body;
         }
 
@@ -254,8 +261,7 @@ export class RuleManager implements IParser {
         break;
       }
       page++;
-      // eslint-disable-next-line no-constant-condition
-    } while (true);
+    } while (page <= MAX_CONTENT_PAGES);
     return result;
   }
 
