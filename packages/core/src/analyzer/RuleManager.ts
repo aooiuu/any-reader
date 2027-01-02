@@ -215,14 +215,20 @@ export class RuleManager implements IParser {
             lastResult
           });
           const requestParams = parseRequest(await this.analyzerManager.parseJsUrl(contentUrlRule), '', lastResult, this.rule, page);
-          const requestKey = requestParams.url
-            ? JSON.stringify([
-                String(requestParams.method || 'get').toLowerCase(),
-                requestParams.url,
-                requestParams.params ?? null,
-                requestParams.data ?? null
-              ])
-            : '';
+          const requestHeaders = requestParams.headers
+            ? Object.entries(requestParams.headers as Record<string, unknown>)
+                .map(([key, value]): [string, unknown] => [key.toLowerCase(), value])
+                .sort(([a], [b]) => a.localeCompare(b))
+            : null;
+          const requestIdentity = (url: string) =>
+            JSON.stringify([
+              String(requestParams.method || 'get').toLowerCase(),
+              url,
+              requestParams.params ?? null,
+              requestParams.data ?? null,
+              requestHeaders
+            ]);
+          const requestKey = requestParams.url ? requestIdentity(requestParams.url) : '';
           if (requestKey && visitedRequests.has(requestKey)) {
             break;
           }
@@ -230,6 +236,14 @@ export class RuleManager implements IParser {
             visitedRequests.add(requestKey);
           }
           const res = await this.request(requestParams);
+          const finalUrl = res.finalUrl || requestParams.url;
+          const finalKey = finalUrl ? requestIdentity(finalUrl) : '';
+          if (finalKey && finalKey !== requestKey) {
+            if (visitedRequests.has(finalKey)) {
+              break;
+            }
+            visitedRequests.add(finalKey);
+          }
           contentUrl = res.params.url;
           body = res.body;
         }
